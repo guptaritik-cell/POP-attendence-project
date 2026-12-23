@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { UserCog, Loader2, CheckCircle2, XCircle, Trash2, Pencil, X } from "lucide-react";
+import { UserCog, Loader2, CheckCircle2, XCircle, Trash2, Pencil, X, Mail } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +37,7 @@ export default function ManageManagersPage() {
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ManagerPublic | null>(null);
+  const [resendingEmail, setResendingEmail] = useState<string | null>(null);
 
   const isEditing = editingEmail !== null;
 
@@ -107,6 +108,28 @@ export default function ManageManagersPage() {
     } finally {
       setSubmitting(false);
       setConfirmOpen(false);
+    }
+  }
+
+  async function handleResendEmail(m: ManagerPublic) {
+    setAlert(null);
+    setResendingEmail(m.email);
+    try {
+      const res = await fetch("/api/managers/resend-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: m.email }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setAlert({ type: "error", message: data.message ?? "Failed to resend email" });
+        return;
+      }
+      setAlert({ type: "success", message: `Access email resent to ${m.email}.` });
+    } catch (err) {
+      setAlert({ type: "error", message: String(err) });
+    } finally {
+      setResendingEmail(null);
     }
   }
 
@@ -250,6 +273,14 @@ export default function ManageManagersPage() {
                   <p className="text-[11px] text-[#888888] truncate">{m.email} · {m.team}</p>
                 </div>
                 <div className="flex items-center gap-3 flex-shrink-0 ml-3">
+                  <button
+                    onClick={() => handleResendEmail(m)}
+                    disabled={resendingEmail === m.email}
+                    className="text-[#888888] hover:text-[#FF7A35] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Resend access email"
+                  >
+                    {resendingEmail === m.email ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+                  </button>
                   <button
                     onClick={() => handleEditClick(m)}
                     className="text-[#888888] hover:text-[#FF7A35] transition-colors"

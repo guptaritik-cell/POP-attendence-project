@@ -7,5 +7,8 @@ export default async function AssetManagementPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
+  // Asset Management is admin-only.
+  if (session.user?.role === "manager") redirect("/dashboard");
+
   return <AssetManagementClient />;
 }

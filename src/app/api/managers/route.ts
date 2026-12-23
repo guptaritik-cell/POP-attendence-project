@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { getManagersCollection } from "@/lib/mongodb";
+import { sendManagerAccessEmail } from "@/lib/mailer";
 import type { ManagerPublic } from "@/types/manager";
 
 export async function GET() {
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
     // Managers sign in with Google only — no password is stored.
     const setFields: Record<string, unknown> = { email, name, team, updatedAt: now };
 
-    await managers.updateOne(
+    const result = await managers.updateOne(
       { email: lookupEmail },
       {
         $set: setFields,
@@ -82,6 +83,14 @@ export async function POST(req: Request) {
       },
       { upsert: true },
     );
+
+    // Newly granted access — notify the manager by email. Best-effort: a mail
+    // failure shouldn't fail the save.
+    if (result.upsertedCount > 0) {
+      sendManagerAccessEmail({ to: email, managerName: name, team }).catch(err =>
+        console.error("[api/managers][POST] failed to send access email", String(err)),
+      );
+    }
 
     return NextResponse.json({ success: true, manager: { email, name, team } });
   } catch (err) {
