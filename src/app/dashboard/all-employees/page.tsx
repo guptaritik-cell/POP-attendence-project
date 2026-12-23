@@ -8,6 +8,7 @@ import { AttendanceTable } from "@/components/AttendanceTable";
 import { EmployeeDrawer } from "@/components/EmployeeDrawer";
 import type { EmployeeMonthRecord, WeekRange } from "@/types/attendance";
 import { OTHER_LEAVE_CODES, emptyOtherLeaves, isAccountedSymbol, absentMetrics } from "@/lib/attendanceSymbols";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Summary stat card ─────────────────────────────────────────────────────────
 function StatCard({
@@ -159,9 +160,7 @@ export default function AllEmployeesPage() {
           value={stats ? `${stats.avgAtt.toFixed(1)}%` : "—"}
           color={
             stats
-              ? stats.avgAtt >= 90 ? "#4ade80"
-              : stats.avgAtt >= 75 ? "#fbbf24"
-              : "#f87171"
+              ? percentColor(stats.avgAtt)
               : undefined
           }
         />

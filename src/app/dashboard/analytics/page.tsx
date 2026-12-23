@@ -23,6 +23,7 @@ import { HeatmapChart } from "@/components/analytics/HeatmapChart";
 import type { HeatmapCell } from "@/components/analytics/HeatmapChart";
 import { InsightCard } from "@/components/analytics/InsightCard";
 import type { EmployeeMonthRecord } from "@/types/attendance";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const TEAM_COLORS: Record<string, string> = {
@@ -262,8 +263,8 @@ export default function AnalyticsPage() {
     // (A + P + WFH + HD) × 9, covering both current and completed months automatically
     const avgHoursPct = records.reduce((s, r) => s + r.hoursPercent, 0) / n;
 
-    const attColor   = avgAtt    >= 90 ? "#4ade80" : avgAtt    >= 75 ? "#fbbf24" : "#f87171";
-    const hoursColor = avgHoursPct >= 90 ? "#4ade80" : avgHoursPct >= 75 ? "#fbbf24" : "#f87171";
+    const attColor   = percentColor(avgAtt);
+    const hoursColor = percentColor(avgHoursPct);
 
     return [
       {
@@ -298,7 +299,7 @@ export default function AnalyticsPage() {
         value: `${totalA} · ${avgAbsPct.toFixed(1)}%`,
         icon: <UserX size={18} className="text-white" />,
         iconBg: "linear-gradient(135deg,#ef4444,#dc2626)",
-        color: totalA > 0 ? "#f87171" : "#4ade80",
+        color: percentColor(avgAbsPct, { invert: true }),
       },
       {
         label: "Employees with Perfect Attendance",

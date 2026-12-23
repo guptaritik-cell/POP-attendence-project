@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, Tooltip,
 } from "recharts";
 import type { EmployeeMonthRecord } from "@/types/attendance";
+import { percentColor } from "@/lib/percentColor";
 
 interface Props {
   records: EmployeeMonthRecord[];
@@ -25,8 +26,7 @@ export function TeamComparisonChart({ records }: Props) {
     }))
     .sort((a, b) => b.percent - a.percent);
 
-  const barColor = (pct: number) =>
-    pct >= 90 ? "#4ade80" : pct >= 75 ? "#fbbf24" : "#f87171";
+  const barColor = (pct: number) => percentColor(pct);
 
   return (
     <div className="relative">

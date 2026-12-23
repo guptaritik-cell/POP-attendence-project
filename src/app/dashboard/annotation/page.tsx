@@ -28,7 +28,7 @@ const FORMULA_SECTIONS: { title: string; note?: string; items: Formula[] }[] = [
       ["WFH %", "WFH ÷ Working Days × 100"],
       ["Total Hours", "Sum of clocked hours; if none, Present credit × 9"],
       ["Hours %", "Total Hours ÷ ((P + WFH + HD + A + leaves) × 9) × 100"],
-      ["Colour", "≥ 90% green · ≥ 75% amber · < 75% red"],
+      ["Colour (every %)", "< 50% red · 50–79% yellow · 80–90% amber · > 90% green — Absent % and Leave % inverted (low = green); WFH % uncoloured"],
     ],
   },
   {

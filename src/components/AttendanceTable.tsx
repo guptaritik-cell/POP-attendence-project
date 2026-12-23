@@ -5,6 +5,7 @@ import { ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AttendanceSymbol, EmployeeMonthRecord, WeekRange } from "@/types/attendance";
 import { badgeStyle } from "@/lib/attendanceSymbols";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const PER_PAGE    = 25;
@@ -36,11 +37,7 @@ function Badge({ symbol }: { symbol: AttendanceSymbol }) {
 }
 
 // ── Att % color ────────────────────────────────────────────────────────────
-function attColor(pct: number) {
-  if (pct >= 90) return "#4ade80";
-  if (pct >= 75) return "#fbbf24";
-  return "#f87171";
-}
+const attColor = (pct: number) => percentColor(pct);
 
 // ── Sort icon ──────────────────────────────────────────────────────────────
 function SortIcon({ col, sortConfig }: {
@@ -320,11 +317,11 @@ export function AttendanceTable({
                     <td style={{ ...tdBase, color: (record.absentDays ?? 0) > 0 ? "#f87171" : "#888888" }}>
                       {record.absentDays ?? 0}
                     </td>
-                    <td style={{ ...tdBase, color: (record.absentDays ?? 0) > 0 ? "#f87171" : "#888888" }}>
+                    <td style={{ ...tdBase, color: percentColor(record.absentPercent ?? 0, { invert: true }) }}>
                       {(record.absentPercent ?? 0).toFixed(1)}%
                     </td>
                     <td style={tdBase}>{record.totalHours}h</td>
-                    <td style={{ ...tdBase, color: "#94a3b8" }}>
+                    <td style={{ ...tdBase, color: percentColor(record.hoursPercent) }}>
                       {record.hoursPercent.toFixed(1)}%
                     </td>
 

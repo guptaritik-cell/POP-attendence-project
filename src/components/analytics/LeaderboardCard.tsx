@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EmployeeMonthRecord } from "@/types/attendance";
+import { percentColor } from "@/lib/percentColor";
 
 // Per-team avatar colors
 const TEAM_COLORS: Record<string, string> = {
@@ -35,7 +36,6 @@ interface LeaderboardCardProps {
 
 export function LeaderboardCard({ title, icon, records, type, isLoading }: LeaderboardCardProps) {
   const barColor   = type === "top" ? "#FF4D00" : "#ef4444";
-  const valueColor = type === "top" ? "#FF7A35"  : "#f87171";
   const iconBg     = type === "top"
     ? "linear-gradient(135deg,#F59E0B,#f97316)"
     : "linear-gradient(135deg,#ef4444,#dc2626)";
@@ -107,7 +107,7 @@ export function LeaderboardCard({ title, icon, records, type, isLoading }: Leade
                     <span className="text-xs font-medium text-[#F5F5F5] truncate max-w-[110px]">
                       {r.name}
                     </span>
-                    <span className="text-xs font-semibold ml-2" style={{ color: valueColor }}>
+                    <span className="text-xs font-semibold ml-2" style={{ color: percentColor(pct) }}>
                       {pct.toFixed(1)}%
                     </span>
                   </div>

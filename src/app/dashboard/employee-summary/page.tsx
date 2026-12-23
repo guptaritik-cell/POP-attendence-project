@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search, CalendarDays, CheckCircle2, XCircle, TrendingUp,
-  Clock, ClipboardList, Loader2, AlertCircle, Download,
-  LogIn, LogOut, Timer, Zap, Target, AlarmClock, Hourglass,
+  Search, CalendarDays, ClipboardList, Loader2, AlertCircle, Download,
   Users, UserRound, Building2,
 } from "lucide-react";
 import { GroupSummary } from "@/components/GroupSummary";
+import { SummaryReport } from "@/components/SummaryReport";
 import { calculationRows } from "@/lib/summaryCalc";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -69,57 +69,12 @@ interface SummaryResponse {
 function initials(name: string) {
   return name.split(" ").slice(0, 2).map(p => p[0]).join("").toUpperCase();
 }
-function attColor(pct: number) {
-  return pct >= 90 ? "#4ade80" : pct >= 75 ? "#fbbf24" : "#f87171";
-}
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 function firstOfMonthISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-}
-
-// ── Stat pill ──────────────────────────────────────────────────────────────────
-function StatPill({ icon, label, value, color }: {
-  icon: React.ReactNode; label: string; value: string | number; color?: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{ background: "#222222" }}>
-      <div className="text-[#888888]">{icon}</div>
-      <div>
-        <p className="text-xs text-[#888888]">{label}</p>
-        <p className="text-lg font-semibold mt-0.5" style={{ color: color ?? "#F5F5F5" }}>{value}</p>
-      </div>
-    </div>
-  );
-}
-
-// ── SVG ring ─────────────────────────────────────────────────────────────────
-function Ring({ value, color, size = 120 }: { value: number; color: string; size?: number }) {
-  const R    = size * 0.4;
-  const circ = 2 * Math.PI * R;
-  const pct  = Math.min(Math.max(value, 0), 100);
-  const off  = circ - (pct / 100) * circ;
-  return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="#222222" strokeWidth={8} />
-        <circle
-          cx={size / 2} cy={size / 2} r={R} fill="none"
-          stroke={color} strokeWidth={8}
-          strokeDasharray={circ} strokeDashoffset={off}
-          strokeLinecap="round"
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: "stroke-dashoffset 0.7s ease" }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-2xl font-bold" style={{ color }}>{pct.toFixed(1)}%</span>
-        <span className="text-[10px] text-[#888888]">Attendance</span>
-      </div>
-    </div>
-  );
 }
 
 // ── Main page ────────────────────────────────────────────────────────────────
@@ -133,6 +88,10 @@ const MODES: { mode: SummaryMode; label: string; Icon: typeof Users }[] = [
 
 export default function EmployeeSummaryPage() {
   const [mode, setMode] = useState<SummaryMode>("employee");
+  const { data: session } = useSession();
+  const isManager = session?.user?.role === "manager";
+  // Managers don't get the Team Summary tab.
+  const modes = isManager ? MODES.filter(m => m.mode !== "team") : MODES;
 
   return (
     <div className="flex flex-col min-h-full pb-12">
@@ -145,7 +104,7 @@ export default function EmployeeSummaryPage() {
           <h1 className="text-base font-semibold text-[#F5F5F5]">Employee Summary</h1>
         </div>
         <div className="flex gap-1 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
-          {MODES.map(m => {
+          {modes.map(m => {
             const active = m.mode === mode;
             return (
               <button
@@ -324,7 +283,6 @@ function SingleEmployeeSummary() {
     URL.revokeObjectURL(url);
   }
 
-  const teamColor = result ? (TEAM_COLORS[result.employee.team] ?? "#FF4D00") : "#FF4D00";
   const dateInputClass =
     "h-9 px-3 text-sm rounded-md bg-[#181818] border border-[rgba(255,77,0,0.3)] text-[#F5F5F5] " +
     "focus:border-[#FF4D00] focus:outline-none focus:ring-1 focus:ring-[#FF4D00] [color-scheme:dark]";
@@ -452,120 +410,34 @@ function SingleEmployeeSummary() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
-            className="space-y-5"
           >
-            {/* Toolbar */}
-            <div className="flex justify-end gap-2">
-              <Button
-                onClick={downloadCSV}
-                className="h-9 px-4 rounded-md text-sm font-medium border border-[rgba(255,77,0,0.3)] bg-[#181818] text-[#F5F5F5] hover:bg-[rgba(255,77,0,0.1)]"
-              >
-                <Download size={14} className="mr-2" />
-                CSV
-              </Button>
-              <Button
-                onClick={downloadReportXlsx}
-                className="h-9 px-4 rounded-md text-sm font-semibold text-white border-0"
-                style={{ background: "linear-gradient(135deg, #FF4D00, #FF7A35)" }}
-              >
-                <Download size={14} className="mr-2" />
-                Download Report (.xlsx)
-              </Button>
-            </div>
-
-            {/* Header card */}
-            <div
-              className="rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left"
-              style={{ background: "#181818", border: "1px solid rgba(255,77,0,0.2)" }}
-            >
-              <div
-                className="w-20 h-20 rounded-full flex items-center justify-center text-white text-2xl font-bold flex-shrink-0"
-                style={{ background: `linear-gradient(135deg, ${teamColor}, #FF7A35)` }}
-              >
-                {initials(result.employee.name)}
-              </div>
-              <div className="flex-1 min-w-0 w-full sm:w-auto">
-                <h2 className="text-xl font-semibold text-[#F5F5F5]">{result.employee.name}</h2>
-                <p className="text-sm text-[#888888] mt-0.5">{result.employee.employeeId}</p>
-                <div className="flex items-center justify-center sm:justify-start gap-4 mt-3 flex-wrap">
-                  <span className="text-xs px-3 py-1 rounded-full" style={{ background: `${teamColor}22`, color: teamColor }}>
-                    {result.employee.team}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-xs text-[#888888]">
-                    <CalendarDays size={12} /> {result.range.label}
-                  </span>
-                </div>
-              </div>
-              <Ring value={result.summary.attendancePercent} color={attColor(result.summary.attendancePercent)} />
-            </div>
-
-            {/* Stat pills */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-              <StatPill icon={<CheckCircle2 size={18} />} label="Present" value={result.summary.present} color="#4ade80" />
-              <StatPill icon={<TrendingUp size={18} />}   label="WFH"     value={`${result.summary.wfh} · ${result.summary.wfhPercent}%`} color="#FF7A35" />
-              <StatPill icon={<Clock size={18} />}        label="Half Days" value={result.summary.halfDay} color="#fbbf24" />
-              <StatPill icon={<XCircle size={18} />}      label="Absent"  value={`${result.summary.absent} · ${result.summary.absentPercent}%`}  color={result.summary.absent > 0 ? "#f87171" : "#4ade80"} />
-              <StatPill icon={<CalendarDays size={18} />} label="Working Days" value={result.summary.workingDays} color="#94a3b8" />
-              <StatPill icon={<Target size={18} />}       label="Leaves"  value={result.summary.leaves.total} color="#f472b6" />
-            </div>
-
-            {/* Leaves breakdown */}
-            <div className="rounded-xl p-5" style={{ background: "#181818", border: "1px solid rgba(255,77,0,0.15)" }}>
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-medium text-[#888888]">Leaves Taken</p>
-                <span className="text-sm text-[#F5F5F5]">
-                  Total: <span className="font-semibold">{result.summary.leaves.total}</span>
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {LEAVE_CODES.map(code => {
-                  const meta = SYMBOL_META[code];
-                  return (
-                    <div
-                      key={code}
-                      className="flex items-center justify-between px-4 py-3 rounded-lg"
-                      style={{ background: "#222222", border: `1px solid ${meta.color}33` }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: meta.color }} />
-                        <div>
-                          <p className="text-sm font-semibold" style={{ color: meta.color }}>{code}</p>
-                          <p className="text-[10px] text-[#888888]">{meta.fullName}</p>
-                        </div>
-                      </div>
-                      <span className="text-xl font-bold text-[#F5F5F5]">{result.summary.leaves[code] ?? 0}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              {(result.summary.weekOff > 0 || result.summary.holiday > 0) && (
-                <p className="text-[11px] text-[#666] mt-4">
-                  Excluded from working days: {result.summary.weekOff} week-off{result.summary.weekOff !== 1 ? "s" : ""}, {result.summary.holiday} holiday{result.summary.holiday !== 1 ? "s" : ""}.
-                </p>
-              )}
-            </div>
-
-            {/* Time & Punctuality */}
-            {result.timeMetrics && (
-              <div className="rounded-xl p-5" style={{ background: "#181818", border: "1px solid rgba(255,77,0,0.15)" }}>
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm font-medium text-[#888888]">Time &amp; Punctuality</p>
-                  <span className="text-[11px] text-[#666]">
-                    Based on {result.timeMetrics.daysWithData} day{result.timeMetrics.daysWithData !== 1 ? "s" : ""} with clock data · standard 10:00–19:00
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <StatPill icon={<Timer size={18} />}      label="Total Hours"       value={result.timeMetrics.totalHours} color="#06b6d4" />
-                  <StatPill icon={<Hourglass size={18} />}  label="Avg Hours / Day"   value={result.timeMetrics.avgHoursPerDay} color="#06b6d4" />
-                  <StatPill icon={<LogIn size={18} />}      label="Avg Clock-In"      value={result.timeMetrics.avgClockIn ?? "—"} color="#4ade80" />
-                  <StatPill icon={<LogOut size={18} />}     label="Avg Clock-Out"     value={result.timeMetrics.avgClockOut ?? "—"} color="#94a3b8" />
-                  <StatPill icon={<AlarmClock size={18} />} label="Late Arrivals"     value={result.timeMetrics.lateArrivals} color={result.timeMetrics.lateArrivals > 0 ? "#f87171" : "#4ade80"} />
-                  <StatPill icon={<LogOut size={18} />}     label="Early Departures"  value={result.timeMetrics.earlyDepartures} color={result.timeMetrics.earlyDepartures > 0 ? "#fbbf24" : "#4ade80"} />
-                  <StatPill icon={<Target size={18} />}     label="Punctuality"       value={`${result.timeMetrics.punctualityPercent}%`} color={attColor(result.timeMetrics.punctualityPercent)} />
-                  <StatPill icon={<Zap size={18} />}        label="Overtime"          value={result.timeMetrics.overtimeHours} color="#FF7A35" />
-                </div>
-              </div>
-            )}
+            <SummaryReport
+              kind="employee"
+              title={result.employee.name}
+              infoLine={`Employee ID: ${result.employee.employeeId}     |     Team: ${result.employee.team}     |     BU Lead: ${result.employee.buLead || "—"}     |     Attendance summary`}
+              range={result.range}
+              summary={result.summary}
+              timeMetrics={result.timeMetrics}
+              actions={
+                <>
+                  <Button
+                    onClick={downloadCSV}
+                    className="h-9 px-4 rounded-md text-sm font-medium border border-[rgba(255,77,0,0.3)] bg-[#181818] text-[#F5F5F5] hover:bg-[rgba(255,77,0,0.1)]"
+                  >
+                    <Download size={14} className="mr-2" />
+                    CSV
+                  </Button>
+                  <Button
+                    onClick={downloadReportXlsx}
+                    className="h-9 px-4 rounded-md text-sm font-semibold text-white border-0"
+                    style={{ background: "linear-gradient(135deg, #FF4D00, #FF7A35)" }}
+                  >
+                    <Download size={14} className="mr-2" />
+                    Download Report (.xlsx)
+                  </Button>
+                </>
+              }
+            />
           </motion.div>
         )}
       </div>

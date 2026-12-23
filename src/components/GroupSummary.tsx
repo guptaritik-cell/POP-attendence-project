@@ -4,8 +4,7 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import {
-  CalendarDays, CheckCircle2, XCircle, TrendingUp, Clock, Loader2, AlertCircle,
-  Download, Target, Users, Timer, Hourglass, LogIn, LogOut, AlarmClock, ArrowUpDown,
+  CalendarDays, Loader2, AlertCircle, Download, ArrowUpDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +13,8 @@ import {
 import { useAttendanceStore } from "@/lib/store";
 import { SYMBOL_META } from "@/lib/attendanceSymbols";
 import { calculationRows } from "@/lib/summaryCalc";
+import { percentColor } from "@/lib/percentColor";
+import { SummaryReport, ReportSection } from "@/components/SummaryReport";
 
 // ── API response shape (team / master scope) ─────────────────────────────────
 interface Summary {
@@ -70,9 +71,6 @@ interface GroupResponse {
 
 const LEAVE_CODES = Object.values(SYMBOL_META).filter(m => m.category === "leave").map(m => m.code);
 
-function attColor(pct: number) {
-  return pct >= 90 ? "#4ade80" : pct >= 75 ? "#fbbf24" : "#f87171";
-}
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -82,21 +80,6 @@ function firstOfMonthISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-function StatPill({ icon, label, value, color }: {
-  icon: React.ReactNode; label: string; value: string | number; color?: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3 rounded-xl" style={{ background: "#222222" }}>
-      <div className="text-[#888888]">{icon}</div>
-      <div>
-        <p className="text-xs text-[#888888]">{label}</p>
-        <p className="text-lg font-semibold mt-0.5" style={{ color: color ?? "#F5F5F5" }}>{value}</p>
-      </div>
-    </div>
-  );
-}
-
-const cardStyle = { background: "#181818", border: "1px solid rgba(255,77,0,0.15)" };
 
 // ── Sortable employee table ──────────────────────────────────────────────────
 type SortKey = "name" | "team" | "present" | "wfh" | "halfDay" | "absent" | "leaves" | "workingDays" | "att" | "hours";
@@ -181,10 +164,10 @@ function EmployeeTable({ rows, showTeam }: { rows: EmployeeRow[]; showTeam: bool
               <td className="px-3 py-2 text-right text-[#FF7A35]">{r.summary.wfh}</td>
               <td className="px-3 py-2 text-right text-[#fbbf24]">{r.summary.halfDay}</td>
               <td className="px-3 py-2 text-right" style={{ color: r.summary.absent > 0 ? "#f87171" : "#888888" }}>{r.summary.absent}</td>
-              <td className="px-3 py-2 text-right" style={{ color: r.summary.absent > 0 ? "#f87171" : "#888888" }}>{r.summary.absentPercent}%</td>
+              <td className="px-3 py-2 text-right" style={{ color: percentColor(r.summary.absentPercent, { invert: true }) }}>{r.summary.absentPercent}%</td>
               <td className="px-3 py-2 text-right text-[#f472b6]">{r.summary.leaves.total}</td>
               <td className="px-3 py-2 text-right text-[#94a3b8]">{r.summary.workingDays}</td>
-              <td className="px-3 py-2 text-right font-semibold" style={{ color: attColor(r.summary.attendancePercent) }}>
+              <td className="px-3 py-2 text-right font-semibold" style={{ color: percentColor(r.summary.attendancePercent) }}>
                 {r.summary.attendancePercent}%
               </td>
               <td className="px-3 py-2 text-right text-[#aaaaaa]">{r.summary.wfhPercent}%</td>
@@ -428,65 +411,40 @@ export function GroupSummary({ scope }: { scope: "team" | "master" }) {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
-            className="space-y-5"
           >
-            {/* Header */}
-            <div className="rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style={cardStyle}>
-              <div>
-                <h2 className="text-xl font-semibold text-[#F5F5F5]">{title}</h2>
-                <div className="flex items-center gap-4 mt-2 flex-wrap text-xs text-[#888888]">
-                  <span className="flex items-center gap-1.5"><Users size={12} /> {result.employeeCount} employees</span>
-                  {result.scope === "master" && <span>{result.teams.length} teams</span>}
-                  <span className="flex items-center gap-1.5"><CalendarDays size={12} /> {result.range.label}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <p className="text-xs text-[#888888]">Overall Attendance</p>
-                  <p className="text-3xl font-bold" style={{ color: attColor(result.summary.attendancePercent) }}>
-                    {result.summary.attendancePercent}%
-                  </p>
-                </div>
-                <Button
-                  onClick={downloadCSV}
-                  className="h-9 px-4 rounded-md text-sm font-medium border border-[rgba(255,77,0,0.3)] bg-[#181818] text-[#F5F5F5] hover:bg-[rgba(255,77,0,0.1)]"
-                >
-                  <Download size={14} className="mr-2" /> CSV
-                </Button>
-                <Button
-                  onClick={downloadReportXlsx}
-                  className="h-9 px-4 rounded-md text-sm font-semibold text-white border-0"
-                  style={{ background: "linear-gradient(135deg, #FF4D00, #FF7A35)" }}
-                >
-                  <Download size={14} className="mr-2" /> Download Report (.xlsx)
-                </Button>
-              </div>
-            </div>
-
-            {/* Totals */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-              <StatPill icon={<CheckCircle2 size={18} />} label="Present"      value={result.summary.present} color="#4ade80" />
-              <StatPill icon={<TrendingUp size={18} />}   label="WFH"          value={`${result.summary.wfh} · ${result.summary.wfhPercent}%`} color="#FF7A35" />
-              <StatPill icon={<Clock size={18} />}        label="Half Days"    value={result.summary.halfDay} color="#fbbf24" />
-              <StatPill icon={<XCircle size={18} />}      label="Absent"       value={`${result.summary.absent} · ${result.summary.absentPercent}%`} color={result.summary.absent > 0 ? "#f87171" : "#4ade80"} />
-              <StatPill icon={<CalendarDays size={18} />} label="Working Days" value={result.summary.workingDays} color="#94a3b8" />
-              <StatPill icon={<Target size={18} />}       label="Leaves"       value={result.summary.leaves.total} color="#f472b6" />
-            </div>
-
-            {result.timeMetrics && (
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <StatPill icon={<Timer size={18} />}      label="Total Hours"     value={result.timeMetrics.totalHours} color="#06b6d4" />
-                <StatPill icon={<Hourglass size={18} />}  label="Avg Hours / Day" value={result.timeMetrics.avgHoursPerDay} color="#06b6d4" />
-                <StatPill icon={<LogIn size={18} />}      label="Avg Clock-In"    value={result.timeMetrics.avgClockIn ?? "—"} color="#4ade80" />
-                <StatPill icon={<LogOut size={18} />}     label="Avg Clock-Out"   value={result.timeMetrics.avgClockOut ?? "—"} color="#94a3b8" />
-                <StatPill icon={<AlarmClock size={18} />} label="Late Arrivals"   value={result.timeMetrics.lateArrivals} color={result.timeMetrics.lateArrivals > 0 ? "#f87171" : "#4ade80"} />
-              </div>
-            )}
-
+            <SummaryReport
+              kind={result.scope}
+              title={title || "—"}
+              infoLine={
+                result.scope === "team"
+                  ? `Employees: ${result.employeeCount}     |     Team: ${result.team ?? "—"}     |     BU Lead: ${[...new Set(result.employees.map(e => e.employee.buLead).filter(Boolean))].join(", ") || "—"}     |     Team attendance summary`
+                  : `Employees: ${result.employeeCount}     |     Teams: ${result.teams.length}     |     Company attendance summary`
+              }
+              range={result.range}
+              summary={result.summary}
+              timeMetrics={result.timeMetrics}
+              headcount={result.employeeCount}
+              actions={
+                <>
+                  <Button
+                    onClick={downloadCSV}
+                    className="h-9 px-4 rounded-md text-sm font-medium border border-[rgba(255,77,0,0.3)] bg-[#181818] text-[#F5F5F5] hover:bg-[rgba(255,77,0,0.1)]"
+                  >
+                    <Download size={14} className="mr-2" /> CSV
+                  </Button>
+                  <Button
+                    onClick={downloadReportXlsx}
+                    className="h-9 px-4 rounded-md text-sm font-semibold text-white border-0"
+                    style={{ background: "linear-gradient(135deg, #FF4D00, #FF7A35)" }}
+                  >
+                    <Download size={14} className="mr-2" /> Download Report (.xlsx)
+                  </Button>
+                </>
+              }
+            >
             {/* Team breakdown (master only) */}
             {result.scope === "master" && result.teams.length > 1 && (
-              <div className="rounded-xl p-5" style={cardStyle}>
-                <p className="text-sm font-medium text-[#888888] mb-4">By Team</p>
+              <ReportSection title={`Teams (${result.teams.length})`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead style={{ borderBottom: "1px solid rgba(255,77,0,0.15)" }}>
@@ -505,10 +463,10 @@ export function GroupSummary({ scope }: { scope: "team" | "master" }) {
                           <td className="px-3 py-2 text-right text-[#FF7A35]">{t.summary.wfh}</td>
                           <td className="px-3 py-2 text-right text-[#fbbf24]">{t.summary.halfDay}</td>
                           <td className="px-3 py-2 text-right" style={{ color: t.summary.absent > 0 ? "#f87171" : "#888888" }}>{t.summary.absent}</td>
-                          <td className="px-3 py-2 text-right" style={{ color: t.summary.absent > 0 ? "#f87171" : "#888888" }}>{t.summary.absentPercent}%</td>
+                          <td className="px-3 py-2 text-right" style={{ color: percentColor(t.summary.absentPercent, { invert: true }) }}>{t.summary.absentPercent}%</td>
                           <td className="px-3 py-2 text-right text-[#f472b6]">{t.summary.leaves.total}</td>
                           <td className="px-3 py-2 text-right text-[#94a3b8]">{t.summary.workingDays}</td>
-                          <td className="px-3 py-2 text-right font-semibold" style={{ color: attColor(t.summary.attendancePercent) }}>{t.summary.attendancePercent}%</td>
+                          <td className="px-3 py-2 text-right font-semibold" style={{ color: percentColor(t.summary.attendancePercent) }}>{t.summary.attendancePercent}%</td>
                           <td className="px-3 py-2 text-right text-[#aaaaaa]">{t.summary.wfhPercent}%</td>
                           <td className="px-3 py-2 text-right text-[#06b6d4] whitespace-nowrap">{t.timeMetrics?.totalHours ?? "—"}</td>
                         </tr>
@@ -516,14 +474,14 @@ export function GroupSummary({ scope }: { scope: "team" | "master" }) {
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </ReportSection>
             )}
 
             {/* Employees */}
-            <div className="rounded-xl p-5" style={cardStyle}>
-              <p className="text-sm font-medium text-[#888888] mb-4">Employees ({result.employees.length})</p>
+            <ReportSection title={`Employees (${result.employees.length})`}>
               <EmployeeTable rows={result.employees} showTeam={result.scope === "master"} />
-            </div>
+            </ReportSection>
+            </SummaryReport>
           </motion.div>
         )}
       </div>

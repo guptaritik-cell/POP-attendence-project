@@ -32,7 +32,7 @@ const NAV_ITEMS: {
   { label: "Analytics",        href: "/dashboard/analytics",        Icon: BarChart3,   roles: ["admin", "manager"] },
   { label: "Add Member",       href: "/dashboard/add-member",       Icon: UserPlus,    roles: ["admin"] },
   { label: "Add Attendance",  href: "/dashboard/add-attendance",  Icon: FilePlus2,    roles: ["admin"] },
-  { label: "Annotation",      href: "/dashboard/annotation",      Icon: BookOpen,     roles: ["admin", "manager"] },
+  { label: "Annotation",      href: "/dashboard/annotation",      Icon: BookOpen,     roles: ["admin"] },
   { label: "Employee Profile", href: "/dashboard/employee-profile", Icon: UserCircle,  roles: ["admin", "manager"] },
   { label: "Employee Summary", href: "/dashboard/employee-summary", Icon: ClipboardList, roles: ["admin", "manager"] },
   { label: "Holiday List",         href: "/dashboard/holidays",        Icon: CalendarDays, roles: ["admin"] },

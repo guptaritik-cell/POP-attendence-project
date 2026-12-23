@@ -13,6 +13,7 @@ import { useAttendanceStore } from "@/lib/store";
 import { getWeekRanges } from "@/lib/attendanceUtils";
 import type { EmployeeMonthRecord, WeekRange, AttendanceSymbol } from "@/types/attendance";
 import { SYMBOL_META, badgeStyle } from "@/lib/attendanceSymbols";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const TEAM_COLORS: Record<string, string> = {
@@ -46,9 +47,7 @@ function initials(name: string) {
   return name.split(" ").slice(0, 2).map(p => p[0]).join("").toUpperCase();
 }
 
-function attColor(pct: number) {
-  return pct >= 90 ? "#4ade80" : pct >= 75 ? "#fbbf24" : "#f87171";
-}
+const attColor = (pct: number) => percentColor(pct);
 
 function weeklyData(record: EmployeeMonthRecord, weekRanges: WeekRange[]) {
   return weekRanges.map(wr => {
@@ -472,7 +471,7 @@ export default function EmployeeProfilePage() {
                   icon={<XCircle size={16} />}
                   label="Absent %"
                   value={`${(selectedRecord.absentPercent ?? 0).toFixed(1)}%`}
-                  color={(selectedRecord.absentDays ?? 0) > 0 ? "#f87171" : "#4ade80"}
+                  color={percentColor(selectedRecord.absentPercent ?? 0, { invert: true })}
                 />
                 <StatPill
                   icon={<Clock size={16} />}
@@ -491,9 +490,9 @@ export default function EmployeeProfilePage() {
                 >
                   <p className="text-sm font-medium text-[#888888] mb-5">Performance Overview</p>
                   <div className="flex items-center justify-around">
-                    <Ring value={selectedRecord.attendancePercent} label="Attendance" color="#FF4D00" size={88} />
+                    <Ring value={selectedRecord.attendancePercent} label="Attendance" color={percentColor(selectedRecord.attendancePercent)} size={88} />
                     <Ring value={selectedRecord.wfhPercent}        label="WFH"        color="#FF7A35" size={88} />
-                    <Ring value={selectedRecord.hoursPercent}      label="Hours"      color="#06b6d4" size={88} />
+                    <Ring value={selectedRecord.hoursPercent}      label="Hours"      color={percentColor(selectedRecord.hoursPercent)} size={88} />
                   </div>
                 </div>
 
@@ -512,7 +511,7 @@ export default function EmployeeProfilePage() {
                         {weekChart.map((entry, i) => (
                           <Cell
                             key={i}
-                            fill={entry.percent >= 90 ? "#FF4D00" : entry.percent >= 75 ? "#d97706" : "#ef4444"}
+                            fill={percentColor(entry.percent)}
                           />
                         ))}
                       </Bar>

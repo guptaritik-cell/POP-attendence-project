@@ -14,6 +14,7 @@
 import * as XLSX from "xlsx";
 import { SYMBOL_META } from "@/lib/attendanceSymbols";
 import { calculationRows } from "@/lib/summaryCalc";
+import { PERCENT_COLORS_XLSX } from "@/lib/percentColor";
 
 // ── Input ────────────────────────────────────────────────────────────────────
 export interface ReportSummary {
@@ -85,6 +86,20 @@ const LEAVE_CODES = Object.values(SYMBOL_META).filter(m => m.category === "leave
 const leaveLabel = (code: string) => `${SYMBOL_META[code as keyof typeof SYMBOL_META].fullName} (${code})`;
 
 // ── Small helpers ────────────────────────────────────────────────────────────
+// Global % colour rule as Excel conditional formatting (values are fractions).
+//   normal:  > 90% green · 80–90% amber · 50–79% yellow · < 50% red
+//   invert:  (Absent % / Leave %) the same bands applied to 100% − value
+let cfPriority = 100;
+function pctRuleXml(st: Styles, sqref: string, invert = false): string {
+  const dx = (band: keyof typeof PERCENT_COLORS_XLSX) => st.dxf({ b: true, color: PERCENT_COLORS_XLSX[band] });
+  const rule = (band: keyof typeof PERCENT_COLORS_XLSX, op: string, v: number) =>
+    `<cfRule type="cellIs" dxfId="${dx(band)}" priority="${cfPriority++}" stopIfTrue="1" operator="${op}"><formula>${v}</formula></cfRule>`;
+  const rules = invert
+    ? rule("green", "lessThan", 0.1) + rule("amber", "lessThanOrEqual", 0.2) + rule("yellow", "lessThanOrEqual", 0.5) + rule("red", "greaterThan", 0.5)
+    : rule("green", "greaterThan", 0.9) + rule("amber", "greaterThanOrEqual", 0.8) + rule("yellow", "greaterThanOrEqual", 0.5) + rule("red", "lessThan", 0.5);
+  return `<conditionalFormatting sqref="${sqref}">${rules}</conditionalFormatting>`;
+}
+
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -705,17 +720,9 @@ export function buildReportWorkbook(input: ReportInput): Uint8Array {
   tile3(35, "H", "J", NAVY, "PUNCTUALITY %", { f: L("Punctuality %"), v: punct, numFmt: "0.0%" }, { v: "on-time arrivals (by 10:00)" });
   tile3(35, "K", "M", GREEN, "OVERTIME", { f: durText("Overtime"), v: fmtDur(otMin) }, { v: "beyond 9h per day" });
 
-  // Punctuality colour by value: green ≥ 80%, amber 60–80%, red < 60%
-  const dxGood = st.dxf({ b: true, color: GREEN });
-  const dxMid  = st.dxf({ b: true, color: AMBER });
-  const dxBad  = st.dxf({ b: true, color: RED });
-  rep.cond.push(
-    `<conditionalFormatting sqref="L6 H36">` +
-    `<cfRule type="cellIs" dxfId="${dxGood}" priority="4" operator="greaterThanOrEqual"><formula>0.8</formula></cfRule>` +
-    `<cfRule type="cellIs" dxfId="${dxMid}" priority="5" operator="greaterThanOrEqual"><formula>0.6</formula></cfRule>` +
-    `<cfRule type="cellIs" dxfId="${dxBad}" priority="6" operator="lessThan"><formula>0.6</formula></cfRule>` +
-    `</conditionalFormatting>`,
-  );
+  // Global % colour rule: Attendance % / Punctuality % tiles, and the Leave /
+  // Absent share of working days (lower is better, so inverted).
+  rep.cond.push(pctRuleXml(st, "B6 L6 H36"), pctRuleXml(st, "L19:M20", true));
 
   // Leave types
   section(50, "LEAVE TYPES (highlighted when used)");
@@ -828,7 +835,8 @@ interface CfbLib {
 
 // ── Employees / Teams tabs ───────────────────────────────────────────────────
 function tableSheet(
-  st: Styles, name: string, headers: { label: string; width: number; fmt?: string; align?: "left" | "center" | "right" }[],
+  st: Styles, name: string,
+  headers: { label: string; width: number; fmt?: string; align?: "left" | "center" | "right"; pct?: "normal" | "invert" }[],
   rows: Val[][],
 ): Sheet {
   const sh = new Sheet(name, st);
@@ -850,6 +858,13 @@ function tableSheet(
       });
     });
   });
+  if (rows.length) {
+    headers.forEach((h, i) => {
+      if (!h.pct) return;
+      const col = colLetter(i + 1);
+      sh.cond.push(pctRuleXml(st, `${col}2:${col}${rows.length + 1}`, h.pct === "invert"));
+    });
+  }
   return sh;
 }
 
@@ -859,9 +874,9 @@ function employeesSheet(st: Styles, employees: ReportEmployeeRow[], showTeam: bo
     ...(showTeam ? [{ label: "Team", width: 18 }] : []),
     { label: "BU Lead", width: 16 },
     { label: "Present", width: 9 }, { label: "WFH", width: 8 }, { label: "Half Days", width: 9 }, { label: "Absent", width: 8 },
-    { label: "Absent %", width: 9, fmt: "0.0%" },
+    { label: "Absent %", width: 9, fmt: "0.0%", pct: "invert" as const },
     { label: "Leaves", width: 8 }, { label: "Working Days", width: 10 },
-    { label: "Attendance %", width: 11, fmt: "0.0%" },
+    { label: "Attendance %", width: 11, fmt: "0.0%", pct: "normal" as const },
     { label: "Attendance % calculation", width: 30, align: "left" as const },
     { label: "WFH %", width: 9, fmt: "0.0%" },
     { label: "WFH % calculation", width: 20, align: "left" as const },
@@ -893,9 +908,9 @@ function teamsSheet(st: Styles, teams: ReportTeamRow[]): Sheet {
   const headers = [
     { label: "Team", width: 22 }, { label: "Employees", width: 10 },
     { label: "Present", width: 9 }, { label: "WFH", width: 8 }, { label: "Half Days", width: 9 }, { label: "Absent", width: 8 },
-    { label: "Absent %", width: 9, fmt: "0.0%" },
+    { label: "Absent %", width: 9, fmt: "0.0%", pct: "invert" as const },
     { label: "Leaves", width: 8 }, { label: "Working Days", width: 10 },
-    { label: "Attendance %", width: 11, fmt: "0.0%" },
+    { label: "Attendance %", width: 11, fmt: "0.0%", pct: "normal" as const },
     { label: "WFH %", width: 9, fmt: "0.0%" },
     { label: "Total Hours", width: 12, fmt: '[h]\\h\\ mm\\m' },
   ];

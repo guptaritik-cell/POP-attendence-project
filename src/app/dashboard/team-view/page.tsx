@@ -14,6 +14,7 @@ import { TeamComparisonChart } from "@/components/TeamComparisonChart";
 import { TeamTrendChart } from "@/components/TeamTrendChart";
 import type { EmployeeMonthRecord } from "@/types/attendance";
 import { OTHER_LEAVE_CODES, emptyOtherLeaves, isAccountedSymbol, absentMetrics } from "@/lib/attendanceSymbols";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Animation variants ────────────────────────────────────────────────────────
 const containerVariants = {
@@ -241,8 +242,7 @@ export default function TeamViewPage() {
     return { total, avgAtt, workingDays, totalAbsent, avgAbsentPct, spark };
   }, [teamRecords, monthData, viewMode, activeWeekRange]);
 
-  const attColor = (pct: number) =>
-    pct >= 90 ? "#4ade80" : pct >= 75 ? "#fbbf24" : "#f87171";
+  const attColor = (pct: number) => percentColor(pct);
 
   const pillBase: React.CSSProperties = {
     padding: "6px 16px",
@@ -360,7 +360,7 @@ export default function TeamViewPage() {
           <StatCard
             label="Avg Absent %"
             value={stats ? `${stats.avgAbsentPct.toFixed(1)}%` : "—"}
-            color={stats && stats.totalAbsent > 0 ? "#f87171" : "#4ade80"}
+            color={stats ? percentColor(stats.avgAbsentPct, { invert: true }) : undefined}
           />
         </motion.div>
       </motion.div>

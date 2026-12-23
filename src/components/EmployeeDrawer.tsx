@@ -10,6 +10,7 @@ import {
   Tooltip as RechartTooltip, Cell,
 } from "recharts";
 import type { EmployeeMonthRecord, WeekRange } from "@/types/attendance";
+import { percentColor } from "@/lib/percentColor";
 
 // ── Circular SVG progress ring ───────────────────────────────────────────────
 function RingProgress({
@@ -176,7 +177,7 @@ export function EmployeeDrawer({ record, weekRanges, onClose }: EmployeeDrawerPr
                   <RingProgress
                     value={record.attendancePercent}
                     label="Attendance"
-                    color="#FF4D00"
+                    color={percentColor(record.attendancePercent)}
                   />
                   <RingProgress
                     value={record.wfhPercent}
@@ -186,7 +187,7 @@ export function EmployeeDrawer({ record, weekRanges, onClose }: EmployeeDrawerPr
                   <RingProgress
                     value={record.hoursPercent}
                     label="Hours"
-                    color="#06b6d4"
+                    color={percentColor(record.hoursPercent)}
                   />
                 </div>
               </div>
@@ -242,13 +243,7 @@ export function EmployeeDrawer({ record, weekRanges, onClose }: EmployeeDrawerPr
                       {chartData.map((entry, i) => (
                         <Cell
                           key={i}
-                          fill={
-                            entry.percent >= 90
-                              ? "#FF4D00"
-                              : entry.percent >= 75
-                              ? "#d97706"
-                              : "#ef4444"
-                          }
+                          fill={percentColor(entry.percent)}
                         />
                       ))}
                     </Bar>
